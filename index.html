@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <title>Space Neon Invaders</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --ship: #00d4ff;
+            --enemy: #ff00ff;
+            --bullet: #ffff00;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            display: flex; align-items: center; justify-content: center;
+            min-height: 100vh; overflow: hidden;
+        }
+
+        .game-container { position: relative; }
+        
+        canvas {
+            border: 2px solid #333;
+            background: radial-gradient(circle, #111 0%, #000 100%);
+            box-shadow: 0 0 50px rgba(0, 212, 255, 0.1);
+        }
+
+        .ui {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            display: flex; justify-content: space-between;
+            font-size: 18px; pointer-events: none;
+        }
+
+        .stats { color: var(--ship); text-shadow: 0 0 10px var(--ship); }
+        
+        .overlay {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; background: rgba(0,0,0,0.8);
+            z-index: 10;
+        }
+
+        button {
+            padding: 15px 40px; font-size: 20px; background: var(--ship);
+            border: none; border-radius: 5px; cursor: pointer; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="ui">
+        <div class="stats">Ball: <span id="score">0</span></div>
+        <div class="stats">Hayot: <span id="lives">3</span></div>
+    </div>
+    
+    <div id="startScreen" class="overlay">
+        <h1 style="margin-bottom: 20px; color: var(--enemy)">NEON INVADERS</h1>
+        <button onclick="startGame()">START MISSION</button>
+        <p style="margin-top: 15px; font-size: 12px; color: #666">← → harakat / SPACE o'q otish</p>
+    </div>
+
+    <canvas id="gameCanvas" width="600" height="500"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let score = 0;
+    let lives = 3;
+    let gameActive = false;
+
+    const player = { w: 40, h: 20, x: 280, y: 460, speed: 7 };
+    let bullets = [];
+    let enemies = [];
+    let enemyDirection = 1;
+    let enemySpeed = 1;
+
+    function initEnemies() {
+        enemies = [];
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 8; c++) {
+                enemies.push({
+                    x: c * 60 + 50,
+                    y: r * 40 + 50,
+                    w: 30,
+                    h: 20,
+                    alive: true
+                });
+            }
+        }
+    }
+
+    const keys = {};
+    window.addEventListener("keydown", e => keys[e.code] = true);
+    window.addEventListener("keyup", e => keys[e.code] = false);
+
+    function shoot() {
+        if (bullets.length < 5) {
+            bullets.push({ x: player.x + player.w / 2 - 2, y: player.y, w: 4, h: 10 });
+        }
+    }
+
+    window.addEventListener("keydown", e => {
+        if (e.code === "Space" && gameActive) shoot();
+    });
+
+    function update() {
+        if (!gameActive) return;
+
+        // Player harakati
+        if (keys["ArrowLeft"] && player.x > 0) player.x -= player.speed;
+        if (keys["ArrowRight"] && player.x < canvas.width - player.w) player.x += player.speed;
+
+        // O'qlarni yangilash
+        bullets.forEach((b, i) => {
+            b.y -= 8;
+            if (b.y < 0) bullets.splice(i, 1);
+        });
+
+        // Dushmanlar harakati
+        let edgeReached = false;
+        enemies.forEach(e => {
+            if (e.alive) {
+                e.x += enemyDirection * enemySpeed;
+                if (e.x + e.w > canvas.width || e.x < 0) edgeReached = true;
+            }
+        });
+
+        if (edgeReached) {
+            enemyDirection *= -1;
+            enemies.forEach(e => e.y += 20);
+        }
+
+        // To'qnashuvlar
+        bullets.forEach((b, bi) => {
+            enemies.forEach((e, ei) => {
+                if (e.alive && b.x < e.x + e.w && b.x + b.w > e.x && b.y < e.y + e.h && b.y + b.h > e.y) {
+                    e.alive = false;
+                    bullets.splice(bi, 1);
+                    score += 20;
+                    document.getElementById("score").innerText = score;
+                    if (enemies.every(en => !en.alive)) {
+                        enemySpeed += 0.5;
+                        initEnemies();
+                    }
+                }
+            });
+        });
+
+        // Mag'lubiyatni tekshirish
+        enemies.forEach(e => {
+            if (e.alive && (e.y + e.h > player.y)) {
+                gameActive = false;
+                alert("Dushmanlar bostirib keldi! Ball: " + score);
+                location.reload();
+            }
+        });
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Player
+        ctx.fillStyle = "#00d4ff";
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#00d4ff";
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+
+        // O'qlar
+        ctx.fillStyle = "#ffff00";
+        ctx.shadowBlur = 5;
+        bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+
+        // Dushmanlar
+        ctx.fillStyle = "#ff00ff";
+        ctx.shadowColor = "#ff00ff";
+        enemies.forEach(e => {
+            if (e.alive) ctx.fillRect(e.x, e.y, e.w, e.h);
+        });
+
+        ctx.shadowBlur = 0;
+        update();
+        if (gameActive) requestAnimationFrame(draw);
+    }
+
+    function startGame() {
+        document.getElementById("startScreen").style.display = "none";
+        score = 0;
+        initEnemies();
+        gameActive = true;
+        draw();
+    }
+</script>
+</body>
+</html>
